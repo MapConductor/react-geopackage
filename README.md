@@ -50,6 +50,8 @@ request header and the `ETag` response header allowed). Most object stores and C
 To make a suitable file with GDAL:
 
 ```shell
-gdal_translate -of GPKG input.tif output.gpkg -co TILING_SCHEME=GoogleMapsCompatible
+# An alpha band keeps the edges of the image transparent rather than black.
+gdalbuildvrt -addalpha input.vrt input.tif
+gdal_translate -of GPKG input.vrt output.gpkg -co TILING_SCHEME=GoogleMapsCompatible -co TILE_FORMAT=AUTO
 gdaladdo output.gpkg 2 4 8 16
 ```
