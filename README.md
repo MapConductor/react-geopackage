@@ -10,7 +10,11 @@ third-party code.
   any provider map view (`react-for-googlemaps`, `react-for-maplibre`, `react-for-leaflet`, …).
   The tiles are handed to the map through MapConductor's local tile server, as they are stored.
 - Tiles in another projection (EPSG:4326, a national grid, …) are refused through `onError`
-  rather than drawn in the wrong place. Feature tables and vector tiles are not shown yet.
+  rather than drawn in the wrong place.
+- **Feature tables** are drawn with `VectorTileLayer` from `@mapconductor/react-vectortile`, with a
+  source that names the file as `geopackage://…` (below). Tables in longitude/latitude (WGS 84,
+  JGD2011, ETRS89, …) or Web Mercator are shown; another system is reported rather than drawn in
+  the wrong place. Vector tile tables (the MVT extension) are not shown yet.
 
 React Native support is not yet available — this package is web-only for now.
 
@@ -55,3 +59,32 @@ gdalbuildvrt -addalpha input.vrt input.tif
 gdal_translate -of GPKG input.vrt output.gpkg -co TILING_SCHEME=GoogleMapsCompatible -co TILE_FORMAT=AUTO
 gdaladdo output.gpkg 2 4 8 16
 ```
+
+## Feature tables
+
+```tsx
+import { VectorTileLayer } from '@mapconductor/react-vectortile';
+
+const style = {
+  version: 8,
+  sources: { gpkg: { type: 'vector', url: 'geopackage://https://example.com/city.gpkg' } },
+  layers: [
+    { id: 'buildings', type: 'fill', source: 'gpkg', 'source-layer': 'building',
+      paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.5 } },
+    { id: 'roads', type: 'line', source: 'gpkg', 'source-layer': 'road',
+      paint: { 'line-color': '#ffffff', 'line-width': 2 } },
+  ],
+};
+
+<VectorTileLayer style={style} />
+```
+
+Every feature table is a source layer named after the table, with its columns as attributes and its
+rowid as the feature id. Tiles are cut in the browser as the map asks for them: a tile reads the
+table's R-tree and the rows it finds, nothing else, so a remote file is never read whole. A table
+without an R-tree is read whole once. A table too dense for one tile to hold its rows at a shallow
+zoom (about 16k rows a tile) starts at a deeper zoom; the style's `minzoom` on the source overrides
+that. A relative location (`geopackage:///data/city.gpkg`) is read against the page.
+
+To read features yourself -- for a handful, as markers -- `GeoPackage.featureTable(name).features(bounds)`
+in `@mapconductor/js-sdk-core` gives GeoJSON-shaped features in longitude/latitude.
